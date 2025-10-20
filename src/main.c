@@ -37,6 +37,16 @@ fix16 donutAmplitude;
 s16 donutAngleStep;
 fix16 donutAmplitudeStep;
 
+// player info
+struct Player {
+    int pos_x;
+    int pos_y;
+    int width;
+    int height;
+    Sprite* spr;
+};
+
+struct Player player;
 
 int main(bool hardReset)
 {
@@ -66,6 +76,10 @@ int main(bool hardReset)
     donutAngleStep = (360 * 2) / MAX_DONUT;
     donutAmplitudeStep = FIX16(3);
 
+    player.pos_x = 0;
+    player.pos_y = 0;
+    player.spr = SPR_addSprite(&spr_donut, 0, 0, TILE_ATTR_FULL(PAL1, TRUE, FALSE, FALSE, 0));
+
     //  Start !!!!
     while (TRUE)
     {
@@ -73,18 +87,19 @@ int main(bool hardReset)
         u16 button = JOY_readJoypad(JOY_1);
 
         // increase / decrease donut phase speed
-        if (button & BUTTON_LEFT) donutPhaseSpeed -= FIX16(0.1);
-        if (button & BUTTON_RIGHT) donutPhaseSpeed += FIX16(0.1);
-        if (button & BUTTON_UP) donutAmplitude += FIX16(1);
-        if (button & BUTTON_DOWN) donutAmplitude -= FIX16(1);
+        if (button & BUTTON_LEFT) player.pos_x -= 1;// donutPhaseSpeed -= FIX16(0.1);
+        if (button & BUTTON_RIGHT) player.pos_x += 1;//donutPhaseSpeed += FIX16(0.1);
+        if (button & BUTTON_UP) player.pos_y -= 1;//donutAmplitude += FIX16(1);
+        if (button & BUTTON_DOWN) player.pos_y += 1;//donutAmplitude -= FIX16(1);
 
         animateStarfield();
-        animateDonut();
+        //animateDonut();
 
         VDP_showCPULoad(0, 0);
 
         // update sprites
         SPR_update();
+        SPR_setPosition(player.spr, player.pos_x, player.pos_y);
         // wait for the end of frame and do all the vblank process
         SYS_doVBlankProcess();
     }
