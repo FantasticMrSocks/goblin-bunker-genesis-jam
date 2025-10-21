@@ -1,5 +1,6 @@
 // base SGDK include
 #include <genesis.h>
+#include <tools.h>
 
 // file header (not really useful here but just for the example)
 #include "main.h"
@@ -8,9 +9,9 @@
 #include "res_gfx.h"
 #include "res_snd.h"
 
-//other includes
-#include <maths.h>
-#include <tools.h>
+// include our own code
+#include "demon.h"
+
 
 #define TABLE_LEN       220
 #define MAX_DONUT       40
@@ -89,8 +90,10 @@ int main(bool hardReset)
     //  Start !!!!
     while (TRUE)
     {
+        random();
         // read joypad 1
         u16 button = JOY_readJoypad(JOY_1);
+        if (button) random();
 
         // increase / decrease donut phase speed
         if (button & BUTTON_LEFT) player.pos_x -= 1;// donutPhaseSpeed -= FIX16(0.1);

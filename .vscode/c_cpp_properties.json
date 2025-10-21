@@ -3,8 +3,8 @@
         {
             "name": "sgdk",
             "includePath": [
-                "${workspaceFolder}/../../inc",
-                "${workspaceFolder}/../../res",
+                "${workspaceFolder}/../SGDK/inc",
+                "${workspaceFolder}/../SGDK/res",
                 "${workspaceFolder}/inc",
                 "${workspaceFolder}/res"
             ]
