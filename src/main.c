@@ -8,10 +8,14 @@
 #include "res_gfx.h"
 #include "res_snd.h"
 
+//other includes
+#include <maths.h>
+#include <tools.h>
 
 #define TABLE_LEN       220
 #define MAX_DONUT       40
 #define MAX_DONUT_ANIM  8
+#define MAX_DEMON       10000
 
 // forward declarations
 static u16 loadStarField(u16 vramIndex);
@@ -27,7 +31,7 @@ fix16 scroll_PLAN_B_F[TABLE_LEN];
 fix16 scroll_speed[TABLE_LEN];
 
 // donut sprites
-Sprite* sprites[MAX_DONUT];
+Sprite* demons[MAX_DEMON];
 u16 animVramIndexes[MAX_DONUT_ANIM];
 
 // donut animation variables
@@ -38,7 +42,7 @@ s16 donutAngleStep;
 fix16 donutAmplitudeStep;
 
 // player info
-struct Player {
+struct Actor {
     int pos_x;
     int pos_y;
     int width;
@@ -46,7 +50,9 @@ struct Player {
     Sprite* spr;
 };
 
-struct Player player;
+struct Actor player;
+
+struct Actor demons[MAX_DEMON];
 
 int main(bool hardReset)
 {
@@ -92,6 +98,9 @@ int main(bool hardReset)
         if (button & BUTTON_UP) player.pos_y -= 1;//donutAmplitude += FIX16(1);
         if (button & BUTTON_DOWN) player.pos_y += 1;//donutAmplitude -= FIX16(1);
 
+        // TEMP: Spawn a demon
+        //if (button & BUTTON_A) vector_add(&demon_vec, createDemon());
+
         animateStarfield();
         //animateDonut();
 
@@ -100,6 +109,7 @@ int main(bool hardReset)
         // update sprites
         SPR_update();
         SPR_setPosition(player.spr, player.pos_x, player.pos_y);
+        //for (int i = 0; i < vector_size(demon_vec); i++) SPR_setPosition(demon_vec[i].spr, demon_vec[i].pos_x, demon_vec[i].pos_y);
         // wait for the end of frame and do all the vblank process
         SYS_doVBlankProcess();
     }
@@ -165,7 +175,9 @@ static u16 loadDonut(u16 vramIndex)
         //if ((i & 7) == 7) SPR_setDepth(spr, -1);
         //else SPR_setDepth(spr, spr->y);
 
-        sprites[i] = spr;
+        demons[i] = spr;
+
+        //TODO: Create demon sprites
     }
 
     // load sprite palette
@@ -197,7 +209,7 @@ static void animateDonut()
 
     for(s16 i = 0; i < MAX_DONUT; i++)
     {
-        Sprite *spr = sprites[i];
+        Sprite *spr = demons[i];
         // vtimer is the current frame counter
         const u16 frame = ((vtimer >> 2) + i) & 0x7;
         const fix16 donutAngleF = FIX16(angle);
@@ -236,3 +248,22 @@ static void joyEvent(u16 joy, u16 changed, u16 state)
     }
 }
 
+static struct Actor createDemon()
+{
+    struct Actor demon;
+    //Choose a point on the edge of the screen
+    if ((rand() % 2) < 1) { //Clamp horizontal or vertical
+        demon.pos_x = 320 * (rand() % 2);
+        demon.pos_y = rand() % 224;
+    } else {
+        demon.pos_x = rand() % 320;
+        demon.pos_y = 224 * (rand() % 2);
+    }
+    demon.spr = SPR_addSprite(&spr_donut, 0, 0, TILE_ATTR_FULL(PAL2, TRUE, FALSE, FALSE, 0));
+    return demon;
+}
+
+static void updateDemon(struct Actor demon)
+{
+
+}
