@@ -12,4 +12,9 @@
         "**/cmd_": true,
         "**/out.lst": true,
     },
+    "files.associations": {
+        "genesis.h": "c",
+        "demon.h": "c",
+        "tools.h": "c"
+    },
 }

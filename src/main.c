@@ -1,6 +1,7 @@
 // base SGDK include
 #include <genesis.h>
 #include <tools.h>
+#include <string.h>
 
 // file header (not really useful here but just for the example)
 #include "main.h"
@@ -12,7 +13,6 @@
 // include our own code
 #include "demon.h"
 
-
 #define TABLE_LEN       220
 #define MAX_DONUT       40
 #define MAX_DONUT_ANIM  8
@@ -20,9 +20,8 @@
 
 // forward declarations
 static u16 loadStarField(u16 vramIndex);
-static u16 loadDonut(u16 vramIndex);
+static u16 loadSprites(u16 vramIndex);
 static void animateStarfield(void);
-static void animateDonut(void);
 
 static void joyEvent(u16 joy, u16 changed, u16 state);
 
@@ -53,8 +52,6 @@ struct Actor {
 
 struct Actor player;
 
-struct Actor demons[MAX_DEMON];
-
 int main(bool hardReset)
 {
     // disable interrupt when accessing VDP
@@ -66,7 +63,7 @@ int main(bool hardReset)
 
     // load starfield image and donut sprite
     vramIndex = loadStarField(vramIndex);
-    vramIndex = loadDonut(vramIndex);
+    vramIndex = loadSprites(vramIndex);
 
     // re enable interrupts
     SYS_enableInts();
@@ -95,24 +92,37 @@ int main(bool hardReset)
         u16 button = JOY_readJoypad(JOY_1);
         if (button) random();
 
-        // increase / decrease donut phase speed
-        if (button & BUTTON_LEFT) player.pos_x -= 1;// donutPhaseSpeed -= FIX16(0.1);
-        if (button & BUTTON_RIGHT) player.pos_x += 1;//donutPhaseSpeed += FIX16(0.1);
-        if (button & BUTTON_UP) player.pos_y -= 1;//donutAmplitude += FIX16(1);
-        if (button & BUTTON_DOWN) player.pos_y += 1;//donutAmplitude -= FIX16(1);
-
-        // TEMP: Spawn a demon
-        //if (button & BUTTON_A) vector_add(&demon_vec, createDemon());
+        //move player
+        if (button & BUTTON_LEFT) player.pos_x -= 2;
+        if (button & BUTTON_RIGHT) player.pos_x += 2;
+        if (button & BUTTON_UP) player.pos_y -= 2;
+        if (button & BUTTON_DOWN) player.pos_y += 2;
 
         animateStarfield();
-        //animateDonut();
+
+        for (int i = 0; i < num_demons; i++) update_demon(&list_of_demons[i], player.pos_x, player.pos_y);
 
         VDP_showCPULoad(0, 0);
+        
+        VDP_clearTextLine(1);
+        char demon_debug[100];
+        sprintf(demon_debug,"The number of demons is %d", num_demons);
+        VDP_drawText(demon_debug, 0, 1);
+
+        VDP_clearTextLine(2);
+        char player_debug[100];
+        sprintf(player_debug, "Player position: [%d,%d]", player.pos_x, player.pos_y);
+        VDP_drawText(player_debug, 0, 2);
+
+        VDP_clearTextLine(3);
+        char last_demon_debug[100];
+        sprintf(last_demon_debug, "Last demon position: [%d,%d]", list_of_demons[num_demons-1].pos_x, list_of_demons[num_demons-1].pos_y);
+        VDP_drawText(last_demon_debug, 0, 3);
 
         // update sprites
         SPR_update();
         SPR_setPosition(player.spr, player.pos_x, player.pos_y);
-        //for (int i = 0; i < vector_size(demon_vec); i++) SPR_setPosition(demon_vec[i].spr, demon_vec[i].pos_x, demon_vec[i].pos_y);
+        
         // wait for the end of frame and do all the vblank process
         SYS_doVBlankProcess();
     }
@@ -148,7 +158,7 @@ static u16 loadStarField(u16 vramIndex)
     return vramIndex;
 }
 
-static u16 loadDonut(u16 vramIndex)
+static u16 loadSprites(u16 vramIndex)
 {
     // load tilesets
     Animation* anim = spr_donut.animations[0];
@@ -163,26 +173,6 @@ static u16 loadDonut(u16 vramIndex)
     // init the sprite engine
     SPR_init();
 
-    for(s16 i = 0; i < MAX_DONUT; i++)
-    {
-        // create sprite
-        Sprite* spr = SPR_addSprite(&spr_donut, 0, 0, TILE_ATTR_FULL(PAL2, TRUE, FALSE, FALSE, 0));
-
-        // disable auto tile upload (all tiles are already loaded in VRAM)
-        SPR_setAutoTileUpload(spr, FALSE);
-        // set fixed tile index (disable automatic VRAM allocation)
-        SPR_setVRAMTileIndex(spr, animVramIndexes[0]);
-        // default position (out of visible area)
-        SPR_setPosition(spr, 0, -64);
-        // set depth
-        //if ((i & 7) == 7) SPR_setDepth(spr, -1);
-        //else SPR_setDepth(spr, spr->y);
-
-        demons[i] = spr;
-
-        //TODO: Create demon sprites
-    }
-
     // load sprite palette
     PAL_setPalette(PAL2, spr_donut.palette->data, CPU);
     // first update
@@ -190,7 +180,6 @@ static u16 loadDonut(u16 vramIndex)
 
     return vramIndex;
 }
-
 
 static void animateStarfield()
 {
@@ -204,69 +193,10 @@ static void animateStarfield()
    VDP_setHorizontalScrollLine(BG_B, 2, scroll_PLAN_B, TABLE_LEN, DMA_QUEUE);
 }
 
-static void animateDonut()
-{
-    // start angle and amplitude
-    s16 angle = F16_toInt(donutPhase);
-    fix16 amplitude = donutAmplitude;
-
-    for(s16 i = 0; i < MAX_DONUT; i++)
-    {
-        Sprite *spr = demons[i];
-        // vtimer is the current frame counter
-        const u16 frame = ((vtimer >> 2) + i) & 0x7;
-        const fix16 donutAngleF = FIX16(angle);
-        const fix16 x = F16_mul(F16_cos(donutAngleF), amplitude);
-        const fix16 y = F16_mul(F16_sin(donutAngleF), amplitude / 2);
-
-        SPR_setPosition(spr, (160 - 16) + F16_toInt(x), (112 - 16) + F16_toInt(y));
-        //if (spr->depth != -1) SPR_setDepth(spr, spr->y);
-        SPR_setFrame(spr, frame);
-        SPR_setVRAMTileIndex(spr, animVramIndexes[frame]);
-
-        // increment current angle and amplitude
-        angle += donutAngleStep;
-        // normalize angle
-        if (angle < 0) angle += 360;
-        else if (angle >= 360) angle -= 360;
-        amplitude += donutAmplitudeStep;
-    }
-
-    donutPhase += donutPhaseSpeed;
-    donutPhase = F16_normalizeAngle(donutPhase);
-}
-
 static void joyEvent(u16 joy, u16 changed, u16 state)
 {
     if (joy == JOY_1)
     {
-        if (changed & state & BUTTON_A) donutAngleStep += 2;
-        if (changed & state & BUTTON_X) donutAngleStep -= 2;
-        if (changed & state & BUTTON_B) donutAmplitudeStep += FIX16(1);
-        if (changed & state & BUTTON_Y) donutAmplitudeStep -= FIX16(1);
-
-        // normalize angle step
-        if (donutAngleStep < 0) donutAngleStep += 360;
-        else if (donutAngleStep >= 360) donutAngleStep -= 360;
+        if (changed & state & BUTTON_A) spawn_demon();
     }
-}
-
-static struct Actor createDemon()
-{
-    struct Actor demon;
-    //Choose a point on the edge of the screen
-    if ((rand() % 2) < 1) { //Clamp horizontal or vertical
-        demon.pos_x = 320 * (rand() % 2);
-        demon.pos_y = rand() % 224;
-    } else {
-        demon.pos_x = rand() % 320;
-        demon.pos_y = 224 * (rand() % 2);
-    }
-    demon.spr = SPR_addSprite(&spr_donut, 0, 0, TILE_ATTR_FULL(PAL2, TRUE, FALSE, FALSE, 0));
-    return demon;
-}
-
-static void updateDemon(struct Actor demon)
-{
-
 }
